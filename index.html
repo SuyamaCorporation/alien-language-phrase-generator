@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>エイリアン言語フレーズ ジェネレーター</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #050510; }
+  @keyframes pulse-glow {
+    0%, 100% { text-shadow: 0 0 8px #7cf, 0 0 20px #07f; }
+    50% { text-shadow: 0 0 20px #7cf, 0 0 50px #07f, 0 0 80px #047; }
+  }
+  .alien-text { animation: pulse-glow 2s ease-in-out infinite; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .float { animation: float 4s ease-in-out infinite; }
+  .star { position: fixed; border-radius: 50%; background: white; animation: twinkle var(--dur) infinite; }
+  @keyframes twinkle { 0%,100%{opacity:.2}50%{opacity:1} }
+</style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 relative overflow-x-hidden">
+
+<!-- Stars background -->
+<div id="stars"></div>
+
+<div class="w-full max-w-xl relative z-10">
+  <div class="float text-center mb-4">
+    <h1 class="text-3xl font-bold text-cyan-300 mb-1">👽 エイリアン言語ジェネレーター</h1>
+    <p class="text-gray-500 text-sm">架空の異星人語フレーズを音韻アルゴリズムで生成</p>
+  </div>
+
+  <!-- Scene selector -->
+  <div class="bg-gray-900 bg-opacity-80 rounded-2xl p-4 mb-4 border border-cyan-900">
+    <h2 class="text-cyan-300 font-bold mb-3">シーンを選択</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <button type="button" onclick="setScene('greet')" id="s-greet" class="scene-btn bg-cyan-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-cyan-700" aria-label="挨拶">🖖 挨拶</button>
+      <button type="button" onclick="setScene('threat')" id="s-threat" class="scene-btn bg-gray-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-red-900" aria-label="脅し">💀 脅し</button>
+      <button type="button" onclick="setScene('trade')" id="s-trade" class="scene-btn bg-gray-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-green-900" aria-label="交渉">💎 交渉</button>
+      <button type="button" onclick="setScene('love')" id="s-love" class="scene-btn bg-gray-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-pink-900" aria-label="愛の告白">💜 愛の告白</button>
+      <button type="button" onclick="setScene('thanks')" id="s-thanks" class="scene-btn bg-gray-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-yellow-900" aria-label="感謝">🌟 感謝</button>
+      <button type="button" onclick="setScene('warn')" id="s-warn" class="scene-btn bg-gray-800 text-white font-bold py-2 px-3 rounded-xl text-sm transition hover:bg-orange-900" aria-label="警告">⚠️ 警告</button>
+    </div>
+  </div>
+
+  <!-- Generator -->
+  <div class="bg-gray-900 bg-opacity-80 rounded-2xl p-5 mb-4 border border-cyan-900">
+    <button type="button" onclick="generate()" class="w-full bg-gradient-to-r from-cyan-600 to-blue-700 hover:from-cyan-500 hover:to-blue-600 text-white font-bold py-4 rounded-xl text-lg transition mb-4" aria-label="フレーズ生成">🌌 フレーズ生成</button>
+
+    <!-- Result -->
+    <div id="resultBox" class="hidden">
+      <div class="text-center mb-4">
+        <div id="alienPhrase" class="alien-text text-2xl font-bold text-cyan-300 mb-2 leading-relaxed"></div>
+        <div class="text-gray-400 text-sm font-mono" id="pronunciation"></div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-3 mb-3">
+        <div class="text-gray-300 text-sm font-bold mb-1">🌏 日本語の意味</div>
+        <div id="meaning" class="text-white text-sm leading-relaxed"></div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-3 mb-3">
+        <div class="text-gray-300 text-sm font-bold mb-1">🗣️ 発音ガイド</div>
+        <div id="pronGuide" class="text-cyan-300 text-sm font-mono leading-relaxed"></div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-3 mb-3">
+        <div class="text-gray-300 text-sm font-bold mb-1">🔬 言語解析</div>
+        <div id="analysis" class="text-gray-400 text-xs leading-relaxed"></div>
+      </div>
+      <button type="button" onclick="copyToClipboard()" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 rounded-xl transition text-sm" aria-label="クリップボードにコピー">📋 クリップボードにコピー</button>
+      <div id="copyToast" class="hidden text-center text-green-400 text-sm mt-2">✅ コピーしました！</div>
+    </div>
+  </div>
+
+  <!-- Phrasebook -->
+  <div class="bg-gray-900 bg-opacity-80 rounded-2xl p-4 border border-gray-800">
+    <h2 class="text-gray-300 font-bold mb-2 text-sm">📖 生成履歴</h2>
+    <div id="history" class="space-y-1 text-xs text-gray-500 max-h-32 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+// Stars
+const starContainer = document.getElementById('stars');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  const size = Math.random() * 2.5 + 0.5;
+  s.className = 'star';
+  s.style.cssText = `width:${size}px;height:${size}px;top:${Math.random()*100}vh;left:${Math.random()*100}vw;--dur:${(Math.random()*3+1).toFixed(1)}s;opacity:${Math.random()}`;
+  starContainer.appendChild(s);
+}
+
+// Phoneme system per scene
+const SCENE_DATA = {
+  greet: {
+    label: '🖖 挨拶', color: 'bg-cyan-800',
+    onsets: ['zhr','vex','glor','xyl','qua','neb','tor','vel','kor'],
+    nuclei: ['uu','ii','aa','ee','ao','ei','ou'],
+    codas: ['nak','dis','vel','thr','sph','zz','lon'],
+    patterns: ['ONC NOC ONK','NO NC ONK','ONC NC'],
+    meanings: [
+      'あなたの星系の光に敬意を表します。',
+      'この宙域に平和をもたらす者として参りました。',
+      '銀河評議会の名においてご挨拶申し上げます。',
+      '私の生体フィールドがあなたのそれと共鳴しています。',
+      'あなたの種族の存続を願いながら接触します。',
+    ]
+  },
+  threat: {
+    label: '💀 脅し', color: 'bg-red-900',
+    onsets: ['krrr','vrak','ghor','zzok','skrel','drak','norg','xrex'],
+    nuclei: ['urr','akh','urg','ix','ok','ar'],
+    codas: ['grak','zok','thun','kell','vrak','doom','skrak'],
+    patterns: ['ONC NOC ONK','ONC ONK NOK'],
+    meanings: [
+      'お前たちの文明は本日をもって終焉を迎える。',
+      'この太陽系の全エネルギーは我々が接収した。',
+      '抵抗は無意味だ。降伏せよ、さもなくば消滅させる。',
+      '我々の艦隊はすでにこの惑星を包囲している。',
+      '2光分以内に立ち去らなければ消滅させる。',
+    ]
+  },
+  trade: {
+    label: '💎 交渉', color: 'bg-green-900',
+    onsets: ['mer','kval','trox','sol','bex','nar','vel','phar'],
+    nuclei: ['ax','oe','ui','au','ia','oy'],
+    codas: ['ton','bex','qal','vex','nath','rith','sol'],
+    patterns: ['ONC NOC ON','NC ONC NO ONK'],
+    meanings: [
+      'このダーク・マターの結晶と量子エンジンを交換したい。',
+      '銀河標準通貨で支払う。価格は交渉の余地がある。',
+      '我々の技術は1000光年圏内で最高水準と評価されている。',
+      'このトレードはお互いの種族に利益をもたらすはずだ。',
+      '星間条約第7条に基づき、公正な取引を要請する。',
+    ]
+  },
+  love: {
+    label: '💜 愛の告白', color: 'bg-pink-900',
+    onsets: ['elu','syl','myr','vel','aur','phe','lyr','soph'],
+    nuclei: ['aia','eue','ioi','yly','eya','aia'],
+    codas: ['la','na','ra','lia','via','nia','mia'],
+    patterns: ['ONC NOC ON','ONC NC ON','NO ONC NOC'],
+    meanings: [
+      'あなたの生体共鳴周波数が私のニューラルネットと同調しています。',
+      '私の心臓器官はあなたを認識した瞬間から振動している。',
+      '宇宙の全星系を巡っても、あなたほど美しい存在はいない。',
+      'あなたとなら銀河の果てまで旅してもいいと思っている。',
+      '私のDNAシーケンスはあなたのそれと完璧に適合している。',
+    ]
+  },
+  thanks: {
+    label: '🌟 感謝', color: 'bg-yellow-900',
+    onsets: ['brel','gal','nax','sol','vel','kor','ther','ael'],
+    nuclei: ['uu','ia','oa','ee','ii','ae'],
+    codas: ['nth','ris','val','lon','sol','ael','vel'],
+    patterns: ['ONC NOC ON','NC ONC NO'],
+    meanings: [
+      'あなたの行為はこの宇宙の善意の証明となりました。',
+      '私たちの種族の記録にあなたの名は永遠に刻まれるでしょう。',
+      '光子の速さで感謝のメッセージをお伝えします。',
+      '銀河評議会はあなたの貢献を公式に称えます。',
+      'あなたのような存在が宇宙を美しくしている。',
+    ]
+  },
+  warn: {
+    label: '⚠️ 警告', color: 'bg-orange-900',
+    onsets: ['wrex','khar','zol','vrex','nox','grel','thor','skral'],
+    nuclei: ['arn','ix','urr','oel','ark','ox'],
+    codas: ['nis','khar','vex','dok','zal','rex','oth'],
+    patterns: ['ONC NOC ONK','ONC NC ONK'],
+    meanings: [
+      'この宙域への立ち入りは銀河条約で禁止されている。',
+      '次元裂傷が12サイクル以内に発生する。直ちに避難せよ。',
+      '当該惑星のコアは不安定化している。全種族に退避を命じる。',
+      'ダーク・エネルギー濃度が臨界値に達しつつある。',
+      '指定エリア外への侵入は自動防衛システムを起動させる。',
+    ]
+  },
+};
+
+let currentScene = 'greet';
+let lastPhrase = '';
+
+function setScene(s) {
+  currentScene = s;
+  document.querySelectorAll('.scene-btn').forEach(b => {
+    b.className = b.className.replace(/bg-\w+-[89]00/, 'bg-gray-800');
+  });
+  const data = SCENE_DATA[s];
+  const btn = document.getElementById('s-' + s);
+  btn.className = btn.className.replace('bg-gray-800', data.color);
+}
+
+function pickRand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateWord(d) {
+  const onset = pickRand(d.onsets);
+  const nucleus = pickRand(d.nuclei);
+  const coda = pickRand(d.codas);
+  return { onset, nucleus, coda };
+}
+
+function wordToStr(w, type) {
+  if (type === 'O') return w.onset + w.nucleus;
+  if (type === 'N') return w.nucleus + w.coda;
+  if (type === 'K') return w.onset + w.nucleus + w.coda;
+  return w.onset + w.nucleus;
+}
+
+function makePron(text) {
+  // Simple romanization guide
+  return text
+    .replace(/zh/g,'ジュ').replace(/kh/g,'クァ').replace(/wr/g,'ヴル')
+    .replace(/skr/g,'スクル').replace(/ghr/g,'グル').replace(/thr/g,'スル')
+    .replace(/xyl/g,'ズィル').replace(/qua/g,'クァ').replace(/x/g,'クス')
+    .replace(/aa/g,'アー').replace(/ee/g,'イー').replace(/uu/g,'ウー')
+    .replace(/ii/g,'イイ').replace(/oe/g,'オエ').replace(/ao/g,'アオ')
+    .replace(/oo/g,'オオ').replace(/[aeiou]/g, c => ({a:'ア',e:'エ',i:'イ',o:'オ',u:'ウ'}[c]||c)
+    ).replace(/[^ァ-ヾぁ-ゞ\s]/g, c => c.toUpperCase());
+}
+
+let history = [];
+
+function generate() {
+  const d = SCENE_DATA[currentScene];
+  const pattern = pickRand(d.patterns).split(' ');
+  const words = pattern.map(p => {
+    const types = p.split('');
+    const w = generateWord(d);
+    return types.map(t => wordToStr(w, t)).join('');
+  });
+
+  // Add some variation: capitalize first, add punctuation
+  const phrase = words.map((w, i) => i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w).join(' ') + (currentScene === 'threat' || currentScene === 'warn' ? '!' : '.');
+  lastPhrase = phrase;
+
+  const meaning = pickRand(d.meanings);
+
+  // Pronunciation
+  const pronParts = words.map(w => makePron(w));
+  const pron = '[ ' + pronParts.join(' / ') + ' ]';
+
+  // Pronuncation guide (syllable by syllable)
+  const pronGuide = phrase.replace(/[A-Z]/g, c => c.toLowerCase())
+    .split(/\s+/)
+    .map((w, i) => {
+      const clean = w.replace(/[^a-z]/g, '');
+      return `${i+1}. "${w}" → ${makePron(clean)}`;
+    }).join('\n');
+
+  // Linguistic analysis
+  const analyses = [
+    `音節構造: CVC-VCV-CVC型（発音位置: 軟口蓋→声門→歯茎）`,
+    `形態素: 接頭辞「${words[0].slice(0,3)}」= 主格指示子 / 接尾辞「${words[words.length-1].slice(-3)}」= 意図表明子`,
+    `声調: ${Math.random() > 0.5 ? '上昇' : '下降'}調（第${Math.ceil(Math.random()*3)}音声門）`,
+    `語族: ゼータ星系第${Math.floor(Math.random()*7)+2}言語群（クルトゥリア語族）`,
+    `ポリポジョン数: ${Math.floor(Math.random()*50)+12}/${Math.floor(Math.random()*500)+200}（同星系内通用度）`,
+  ];
+
+  document.getElementById('alienPhrase').textContent = phrase;
+  document.getElementById('pronunciation').textContent = pron;
+  document.getElementById('meaning').textContent = meaning;
+  document.getElementById('pronGuide').textContent = pronGuide;
+  document.getElementById('analysis').textContent = analyses.join('\n');
+  document.getElementById('resultBox').classList.remove('hidden');
+
+  // History
+  history.unshift({ phrase, meaning: meaning.slice(0, 30) + '...', scene: d.label });
+  if (history.length > 10) history.pop();
+  updateHistory();
+}
+
+function updateHistory() {
+  const h = document.getElementById('history');
+  h.innerHTML = history.map(e =>
+    `<div class="border-b border-gray-800 pb-1">
+      <span class="text-cyan-700">${e.scene}</span>
+      <span class="text-gray-400 ml-1">${e.phrase.slice(0,30)}...</span>
+    </div>`
+  ).join('');
+}
+
+function copyToClipboard() {
+  const el = document.getElementById('alienPhrase');
+  const meaning = document.getElementById('meaning').textContent;
+  const text = `${el.textContent}\n（日本語: ${meaning}）`;
+  navigator.clipboard.writeText(text).then(() => {
+    const t = document.getElementById('copyToast');
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 2000);
+  });
+}
+
+setScene('greet');
+</script>
+</body>
+</html>
